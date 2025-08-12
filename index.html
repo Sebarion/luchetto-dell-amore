@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Candado romántico</title>
+<style>
+  :root {
+    --bg-start: linear-gradient(135deg,#5b2d86 0%, #7a3fa1 100%);
+    --pink: #ff6fa3;
+    --lock-size: 180px;
+  }
+  html,body{height:100%;margin:0;font-family:Inter, system-ui, Arial, sans-serif;}
+  body {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: var(--bg-start);
+    transition: background 1s ease;
+    overflow:hidden;
+  }
+  .scene{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;}
+  .lock-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;}
+  /* Candado SVG */
+  .lock {
+    width: var(--lock-size);
+    height: var(--lock-size);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    filter: drop-shadow(0 10px 20px rgba(0,0,0,0.25));
+    transition: transform 0.6s cubic-bezier(.2,.9,.3,1);
+  }
+  .lock.lock-open { transform: scale(0.9) translateY(-8px) rotate(-6deg); }
+  .padlock-body {
+    fill: var(--pink);
+    stroke: rgba(255,255,255,0.8);
+    stroke-width:2;
+  }
+  .padlock-shackle { fill:none; stroke:#ffd3e6; stroke-width:10; stroke-linecap:round; }
+  .panel {
+    position:relative;
+    background: rgba(255,255,255,0.06);
+    padding:12px 16px;
+    border-radius:12px;
+    display:flex;
+    gap:8px;
+    align-items:center;
+    backdrop-filter: blur(6px);
+  }
+  .code-input {
+    width:160px;
+    padding:10px 12px;
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,0.12);
+    background: rgba(0,0,0,0.12);
+    color:white;
+    font-size:18px;
+    text-align:center;
+  }
+  .enter-btn {
+    padding:8px 12px;
+    border-radius:8px;
+    border:none;
+    background: linear-gradient(90deg,var(--pink),#ff9ccc);
+    color:#380027;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .hint { color: rgba(255,255,255,0.85); font-size:14px; opacity:0.95; }
+  /* Escena espacial */
+  .space {
+    position:absolute;
+    inset:0;
+    background: radial-gradient(ellipse at center, #001 0%, #000 40%, #000 100%);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:5;
+    opacity:0;
+    pointer-events:none;
+    transition: opacity 0.8s ease;
+  }
+  .red-dot {
+    width:18px;height:18px;border-radius:50%;
+    background: linear-gradient(90deg,#ff2b2b,#ff8b8b);
+    box-shadow:0 0 30px rgba(255,40,40,0.9), 0 0 8px rgba(255,120,120,0.6);
+    transform: scale(1);
+    transition: transform 0.4s ease;
+  }
+  /* Partículas de explosión */
+  .particle {
+    position:absolute;
+    width:8px;height:8px;border-radius:50%;
+    background: radial-gradient(circle,#ffd6e6 0%, #ff4d7a 60%);
+    pointer-events:none;
+    opacity:0;
+    transform: translate(-50%,-50%) scale(0.2);
+    will-change: transform, opacity;
+  }
+  /* Resultado: imagen grande */
+  .result-img {
+    position:absolute;
+    width:70vmin;
+    max-width:1100px;
+    max-height:90vmin;
+    object-fit:contain;
+    opacity:0;
+    transform: scale(0.8);
+    transition: opacity 1s ease, transform 1s ease;
+    z-index:7;
+    filter: drop-shadow(0 30px 50px rgba(0,0,0,0.6));
+  }
+  /* Mensajes */
+  .message {
+    color: white;
+    font-weight:600;
+    text-shadow:0 4px 18px rgba(0,0,0,0.4);
+  }
+  /* pequeño responsive */
+  @media (max-width:560px){ :root{ --lock-size:130px } .card-hide{display:none} .code-input{width:120px}}
+</style>
+</head>
+<body>
+  <div class="scene">
+    <div class="lock-wrap">
+      <!-- SVG del candado -->
+      <div class="lock" id="lockSVG" aria-hidden="true">
+        <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img">
+          <defs>
+            <linearGradient id="g1" x1="0" x2="1">
+              <stop offset="0" stop-color="#ff8bb0"/>
+              <stop offset="1" stop-color="#ff4d7a"/>
+            </linearGradient>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="4" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <!-- Arco (shackle) -->
+          <path id="shackle" class="padlock-shackle" d="M35 45 A25 25 0 0 1 85 45" stroke-linejoin="round" stroke-linecap="round" />
+          <!-- Cuerpo -->
+          <rect x="20" y="45" rx="12" ry="12" width="80" height="60" class="padlock-body" />
+          <!-- Detalle central -->
+          <rect x="46" y="70" width="28" height="22" rx="6" ry="6" fill="#fff3" />
+        </svg>
+      </div>
+
+      <div class="panel" role="form" aria-label="Entrada de código">
+        <input id="codeInput" class="code-input" inputmode="numeric" maxlength="4" placeholder="----" aria-label="Código de 4 dígitos">
+        <button id="enterBtn" class="enter-btn" aria-label="Ingresar código">Abrir</button>
+      </div>
+      <div class="hint message">Introduce el código de 4 dígitos</div>
+    </div>
+
+    <!-- escena espacial (oculta inicialmente) -->
+    <div class="space" id="spaceScene" aria-hidden="true">
+      <div class="red-dot" id="redDot" role="img" aria-label="Punto rojo central"></div>
+      <!-- contenedor de partículas -->
+      <div id="particlesContainer"></div>
+      <!-- imagen resultado (incrustada como data URI) -->
+      <img src="I.V.Y.jpg" alt="Resultado romántico" class="result-img" id="resultImage">
+<div id="loveText" style="
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 6vmin;
+  color: #ff6fa3;
+  font-weight: 700;
+  text-shadow: 0 0 12px #ff6fa3aa, 0 0 30px #ff4d7aee;
+  opacity: 0;
+  transition: opacity 1s ease;
+  pointer-events: none;
+  user-select: none;
+  z-index: 10;
+">I love you</div>
+
+    </div>
+  </div>
+
+<script>
+(function(){
+  const codeInput = document.getElementById('codeInput');
+  const enterBtn = document.getElementById('enterBtn');
+  const lockSVG = document.getElementById('lockSVG');
+  const space = document.getElementById('spaceScene');
+  const redDot = document.getElementById('redDot');
+  const particles = document.getElementById('particlesContainer');
+  const resultImage = document.getElementById('resultImage');
+
+  function flashLock() {
+    lockSVG.classList.add('lock-open');
+    setTimeout(()=> lockSVG.classList.remove('lock-open'), 700);
+  }
+
+  function showSpaceScene() {
+    // Cambiar fondo a negro espacial
+    document.body.style.background = '#000';
+    space.style.opacity = '1';
+    space.style.pointerEvents = 'auto';
+    // reducir y desvanecer el candado y panel
+    document.querySelector('.lock-wrap').style.opacity = '0';
+  }
+
+  function createParticle(x,y,angle,dist,delay) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    p.style.background = 'radial-gradient(circle,#ffd6e6 0%, #ff4d7a 60%)';
+    particles.appendChild(p);
+    // animar con setTimeout
+    setTimeout(()=>{
+      p.style.opacity = 1;
+      p.style.transform = `translate(-50%,-50%) translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px) scale(1.6)`;
+      p.style.transition = 'transform 900ms cubic-bezier(.1,.7,.1,1), opacity 1000ms ease';
+    }, delay);
+    // remover despues
+    setTimeout(()=> p.remove(), delay + 1200);
+  }
+
+  function explodeAndReveal() {
+    // pulso inicial del punto
+    redDot.style.transform = 'scale(1.6)';
+    setTimeout(()=> redDot.style.transform = 'scale(0.4)', 300);
+
+    // crear partículas desde centro
+    const rect = redDot.getBoundingClientRect();
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    // generar 30 partículas
+    for(let i=0;i<30;i++) {
+      const angle = (Math.PI*2) * (i/30) + (Math.random()-0.5)*0.4;
+      const dist = 60 + Math.random()*220;
+      const delay = 150 + Math.random()*200;
+      createParticle(cx, cy, angle, dist, delay);
+    }
+
+    // after explosion, fade out redDot and show image
+    const loveText = document.getElementById('loveText');
+const loveAudio = document.getElementById('loveAudio');
+
+setTimeout(()=> {
+  redDot.style.transition = 'opacity 600ms ease, transform 600ms ease';
+  redDot.style.opacity = '0';
+  // reveal big image
+  resultImage.style.opacity = '1';
+  resultImage.style.transform = 'scale(1)';
+
+  // Mostrar texto "I love you"
+  loveText.style.opacity = '1';
+
+  // Reproducir música
+  loveAudio.play().catch(() => {
+    console.log('Interacción requerida para reproducir audio.');
+  });
+}, 700);
+  }
+
+  function handleEnter() {
+    const code = codeInput.value.trim();
+    if(code === '1929') {
+      // correct code
+      flashLock();
+      setTimeout(()=> {
+        showSpaceScene();
+        // small delay then explosion sequence
+        setTimeout(()=> {
+          explodeAndReveal();
+        }, 800);
+      }, 400);
+    } else {
+      // incorrect - breve vibración visual
+      codeInput.animate([{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:360});
+      flashLock();
+    }
+  }
+
+  enterBtn.addEventListener('click', handleEnter);
+  codeInput.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter') handleEnter();
+  });
+
+  // permitir pegar solo números
+  codeInput.addEventListener('input', (e)=>{
+    e.target.value = e.target.value.replace(/[^0-9]/g,'').slice(0,4);
+  });
+
+})();
+</script>
+<audio id="loveAudio" src="1929-Q-SA-karaoke.mp3" preload="auto"></audio>
+</body>
+</html>
